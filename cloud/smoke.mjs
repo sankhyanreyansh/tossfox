@@ -5,7 +5,9 @@ import assert from 'node:assert/strict'
 const local = process.env.LOCAL === '1'
 const url = local
   ? 'https://127.0.0.1:8787'
-  : 'https://tossfox.reyanshsankhyan-dev.workers.dev'
+  : process.env.LIVE === '1'
+    ? 'https://tossfox.com'
+    : 'https://tossfox.reyanshsankhyan-dev.workers.dev'
 const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--disable-features=WebRtcHideLocalIpsWithMdns'],

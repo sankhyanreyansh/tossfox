@@ -5,4 +5,4 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Strict-Transport-Security: max-age=31536000
-  Cache-Control: no-cache
+  Cache-Control: public, no-cache, no-transform

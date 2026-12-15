@@ -47,7 +47,8 @@ const production = {
   workers_dev: false,
   routes: [{ pattern: domain, custom_domain: true }],
 }
-production.assets.run_worker_first = ['/', '/pair/*', '/health']
+// Redirect plain HTTP before serving any production route or asset.
+production.assets.run_worker_first = true
 await writeFile('wrangler.live.json', JSON.stringify(production, null, 2))
 
 const notices = [await readFile('LICENSE', 'utf8')]

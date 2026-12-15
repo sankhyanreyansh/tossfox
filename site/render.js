@@ -1,11 +1,11 @@
+import { policies } from './policies.js'
 import { mkdir, writeFile, readFile, copyFile } from 'node:fs/promises'
 import { guides } from './guides.js'
 
 const repo = 'https://github.com/sankhyanreyansh/tossfox'
 const logo = '<a class="logo" href="/"><img src="/fox.svg" alt="">TossFox</a>'
-const start =
-  '<a class="primary launch" href="/">Open TossFox</a>'
-const footer = `<footer><a href="/guides/" target="_blank" rel="noopener">Transfer guides</a><a href="${repo}" target="_blank" rel="noopener noreferrer">GitHub</a></footer>`
+const start = '<a class="primary launch" href="/">Open TossFox</a>'
+const footer = `<footer><a href="/guides/" target="_blank" rel="noopener">Transfer guides</a><a href="${repo}" target="_blank" rel="noopener noreferrer">GitHub</a><a href="/privacy/" target="_blank" rel="noopener">Privacy</a><a href="/terms/" target="_blank" rel="noopener">Terms</a></footer>`
 const pathFor = (g) => '/guides/' + g.slug + '/'
 const links = (items) =>
   `<ul class="directory">${items.map((g) => `<li><a href="${pathFor(g)}">${g.label}<span aria-hidden="true">→</span></a></li>`).join('')}</ul>`
@@ -60,7 +60,7 @@ function metadata(origin, path, title, description, live) {
 function layout(head, content) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  ${head}<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/guides.css"></head>
- <body class="reading"><header>${logo}${start}</header><main>${content}</main><footer><a href="${repo}" rel="noreferrer">TossFox on GitHub</a></footer></body></html>`
+ <body class="reading"><header>${logo}${start}</header><main>${content}</main>${footer}</body></html>`
 }
 function article(g) {
   return `<article><a class="back" href="/guides/">← Transfer guides</a>
@@ -71,6 +71,12 @@ function article(g) {
  <section><h2>Related guides</h2>${links(g.related.map((i) => guides[i]))}</section></article>`
 }
 export async function renderSite({ dir, live, origin, app }) {
+  // Public IndexNow ownership file, served only by the production host.
+  if (live && origin === 'https://tossfox.com') {
+    const key = '49511eec884fc9d91da5b0e9b9fd41b3'
+    await writeFile(dir + '/' + key + '.txt', key)
+  }
+  await favicon(dir)
   const head = (...args) => metadata(origin, ...args, live)
   const home = app
     .replace(
@@ -98,6 +104,7 @@ export async function renderSite({ dir, live, origin, app }) {
   for (const file of ['icon-48.png', 'icon-180.png', 'share.png', 'guides.css'])
     await copyFile('site/' + file, dir + '/' + file)
   const pages = [
+    ...policies,
     [
       '/guides/',
       'File transfer guides | TossFox',
@@ -135,6 +142,32 @@ export async function renderSite({ dir, live, origin, app }) {
     'User-agent: *\nDisallow: /pair/\nDisallow: /health\n' +
       (live ? 'Sitemap: ' + origin + '/sitemap.xml\n' : ''),
   )
+  await writeFile(
+    dir + '/llms.txt',
+    [
+      '# TossFox',
+      '',
+      '> Open-source browser file transfer for two online devices. Pair by QR code or private link without an account or app installation.',
+      '',
+      'Files travel over WebRTC or an encrypted web relay. The web relay has a shared 1 GiB connection allowance including overhead and daily and monthly quotas. Direct transfers depend on device resources. Both tabs must stay open. There is no offline download link.',
+      '',
+      '## Resources',
+      '',
+      '- [Transfer files](' + origin + '/)',
+      ...pages.map(
+        ([path, title, description]) =>
+          '- [' +
+          title.split(' | ')[0] +
+          '](' +
+          origin +
+          path +
+          ') — ' +
+          description,
+      ),
+      '- [Source and self-hosting](' + repo + ')',
+      '',
+    ].join('\n'),
+  )
   const urls = ['/', ...pages.map(([path]) => path)]
   await writeFile(
     dir + '/sitemap.xml',
@@ -144,4 +177,16 @@ export async function renderSite({ dir, live, origin, app }) {
         .join('\n') +
       '\n</urlset>\n',
   )
+}
+
+// Legacy favicon requests use the same 48px PNG in an ICO container.
+async function favicon(dir) {
+  const png = await readFile('site/icon-48.png')
+  const header = Buffer.alloc(22)
+  header[2] = header[4] = header[10] = 1
+  header[6] = header[7] = 48
+  header[12] = 32
+  header.writeUInt32LE(png.length, 14)
+  header.writeUInt32LE(header.length, 18)
+  await writeFile(dir + '/favicon.ico', Buffer.concat([header, png]))
 }

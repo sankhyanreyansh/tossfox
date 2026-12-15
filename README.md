@@ -13,6 +13,8 @@
   <img src="docs/pair.png" width="920" alt="TossFox pairing screen with a file drop area and an example QR code">
 </div>
 
+**[Open TossFox](https://tossfox.com/)** · [Transfer guides](https://tossfox.com/guides/) · [Privacy](https://tossfox.com/privacy/)
+
 ## Run it locally
 
 You need [Node.js](https://nodejs.org/) 22.12 or later and two devices on the same trusted Wi-Fi network.

@@ -20,11 +20,12 @@ for (const live of [true, false]) {
         xml.matchAll(/<loc>(.*?)<\/loc>/g),
         (m) => new URL(m[1]),
       )
-      assert.equal(new Set(urls.map((u) => u.pathname)).size, guides.length + 2)
+      assert.equal(new Set(urls.map((u) => u.pathname)).size, guides.length + 4)
       const titles = new Set(),
         descriptions = new Set()
       for (const url of urls) {
         const config = JSON.parse(await readFile('wrangler.live.json', 'utf8'))
+        assert.ok((await read('/llms.txt')).includes(url.href))
         assert.equal(url.origin, 'https://' + config.routes[0].pattern)
         const html = await read(url.pathname + 'index.html')
         assert.equal(html.includes('noindex'), !live)
