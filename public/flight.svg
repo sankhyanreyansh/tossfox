@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" fill="none">
+<defs>
+<linearGradient id="a" x2=".9" y2=".8"><stop stop-color="#ffac50"/><stop offset="1" stop-color="#ff641b"/></linearGradient>
+<linearGradient id="b" x1="1" y1="0" x2=".25" y2="1"><stop stop-color="#ff8e2a"/><stop offset="1" stop-color="#ff4b0b"/></linearGradient>
+<linearGradient id="c" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#ffd495"/><stop offset="1" stop-color="#ff9e55"/></linearGradient>
+<radialGradient id="shadow"><stop stop-color="#ff8d41" stop-opacity=".22"/><stop offset="1" stop-color="#ff8d41" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="219" cy="177" rx="85" ry="10" fill="url(#shadow)"/>
+<path d="M-12 148C34 180 117 160 108 127C100 100 56 135 91 155C119 171 154 150 174 127" stroke="#ff9144" stroke-width="2" stroke-dasharray="5 7" stroke-linecap="round"/>
+<path fill="#da4110" d="M188 95L197 145Q198 150 202 147L232 118 289 26Z"/>
+<path fill="url(#a)" d="M136 81Q130 78 137 75L289 22Q294 20 293 25L190 104Z"/>
+<path fill="url(#c)" d="M186 102L292 22 210 115 199 148Q197 148 196 143Z"/>
+<path fill="url(#b)" d="M208 112L290 23Q295 19 294 26L263 137Q262 141 258 139Z"/>
+<path d="M187 102L290 24M209 112L292 24" stroke="#ffdaaa" stroke-width="1.5"/>
+<g fill="#ff9f43"><path d="M111 53Q112 43 120 43Q112 42 111 33Q110 42 102 43Q110 44 111 53M310 117Q311 104 322 104Q311 103 310 92Q309 103 298 104Q309 105 310 117"/><circle cx="174" cy="29" r="2.6"/><circle cx="332" cy="65" r="3"/><circle cx="142" cy="109" r="2.3"/></g>
+</svg>

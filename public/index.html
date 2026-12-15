@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TossFox — File transfer</title>
+    <link rel="icon" href="/fox.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <svg class="icons" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.6" />
+        <path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14m0 3h.01" />
+      </symbol>
+      <symbol id="plus" viewBox="0 0 24 24">
+        <path d="M5 12h14M12 5v14" />
+      </symbol>
+      <symbol id="link" viewBox="0 0 24 24">
+        <path
+          d="M10 13.5a4.8 4.8 0 0 0 7.3.5l3-3a4.9 4.9 0 0 0-7-7L11.5 6m2.5 4.5a4.8 4.8 0 0 0-7.3-.5l-3 3a4.9 4.9 0 0 0 7 7l1.8-2"
+        />
+      </symbol>
+      <symbol id="x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M6 18 18 6" />
+      </symbol>
+      <symbol id="doc" viewBox="0 0 24 24">
+        <path
+          d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM13 2v6h6M8 13h7M8 17h5"
+        />
+      </symbol>
+    </svg>
+    <header>
+      <div class="logo"><img src="/fox.svg" alt="" />TossFox</div>
+      <nav>
+        <button class="bare" id="deviceSettings">
+          <svg viewBox="0 0 24 24">
+            <path d="M20 8V5a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v11h10M1 19h11" />
+            <rect x="15" y="9" width="7" height="12" rx="1.4" /></svg
+          >Devices
+        </button>
+        <button class="bare" id="guide" aria-label="How it works">
+          <svg><use href="#help" /></svg><span>How it works</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section id="card">
+        <div id="zone">
+          <div id="start">
+            <img class="plane" src="/flight.svg" alt="" />
+            <h1>Drop files here</h1>
+            <button id="choose" class="primary">
+              <svg><use href="#plus" /></svg>Choose files
+            </button>
+          </div>
+          <div class="options">
+            <button id="folderButton" class="bare">Choose folder</button>
+            <button id="compose" class="bare" hidden>Send text or link</button>
+          </div>
+          <div id="queue" hidden>
+            <div class="bar">
+              <h2 id="count"></h2>
+              <button id="add" class="bare">
+                <svg><use href="#plus" /></svg>Add files
+              </button>
+            </div>
+            <div id="files"></div>
+            <button class="primary" id="send">Send files</button>
+          </div>
+          <input type="file" id="picker" multiple hidden />
+          <input type="file" id="folder" webkitdirectory multiple hidden />
+        </div>
+        <div id="pair">
+          <div id="code" aria-label="Pairing QR code" role="img"></div>
+          <h2>Scan to pair</h2>
+          <button id="copy" disabled>
+            <svg><use href="#link" /></svg><span>Copy link</span>
+          </button>
+        </div>
+        <div id="peer" hidden>
+          <div class="device">
+            <span class="dot"></span><b id="name"></b
+            ><button class="bare" id="disconnect">Disconnect</button>
+          </div>
+          <button id="remember" class="bare" hidden>Remember device</button>
+          <small id="pending" hidden>Waiting for confirmation…</small>
+          <div id="trust" hidden>
+            <p id="trustName"></p>
+            <button id="allow">Remember</button
+            ><button class="bare" id="deny">Just once</button>
+          </div>
+          <div id="transfers" aria-live="polite"></div>
+        </div>
+        <div id="waiting" hidden>
+          <h2 id="message"></h2>
+          <button id="again" hidden>Start over</button>
+        </div>
+      </section>
+      <p id="notice" role="status" hidden></p>
+    </main>
+    <dialog id="devices">
+      <div class="bar">
+        <h2>Devices</h2>
+        <button class="bare" id="closeDevices" aria-label="Close">
+          <svg><use href="#x" /></svg>
+        </button>
+      </div>
+      <form id="naming">
+        <label for="alias">This device’s name</label>
+        <div class="bar">
+          <input id="alias" maxlength="32" autocomplete="off" /><button
+            class="primary"
+          >
+            Save
+          </button>
+        </div>
+      </form>
+      <div id="connection" hidden>
+        <strong id="path"></strong><small id="latency"></small>
+        <button class="bare" id="changeRoute" hidden>Try encrypted relay</button>
+        <small id="routeHelp" hidden></small>
+        <p>Check that both screens show the same code.</p>
+        <b id="verification"></b>
+      </div>
+      <div id="saved"></div>
+      <p>
+        Remember a device after pairing to reconnect whenever both browsers are
+        open on this Wi-Fi.
+      </p>
+    </dialog>
+    <dialog id="editor">
+      <form id="note">
+        <div class="bar">
+          <h2><label for="draft">Text or link</label></h2>
+          <button type="button" id="discard" class="bare" aria-label="Close">
+            <svg><use href="#x" /></svg>
+          </button>
+        </div>
+        <textarea
+          id="draft"
+          autofocus
+          required
+          maxlength="6000"
+          rows="5"
+          placeholder="Type or paste here"
+          dir="auto"
+        ></textarea>
+        <button class="primary" id="submitNote" disabled>Send text</button>
+      </form>
+    </dialog>
+    <dialog id="instructions">
+      <div class="bar">
+        <h2>How it works</h2>
+        <button class="bare" aria-label="Close">
+          <svg><use href="#x" /></svg>
+        </button>
+      </div>
+      <ol>
+        <li>Connect both devices to the same trusted Wi-Fi.</li>
+        <li>
+          Scan the code with your phone’s camera or open the copied link on your
+          other device. Only share it with the person you want to pair with.
+        </li>
+        <li>
+          Choose files on either device, then send. Accept on the other device
+          and save each file. Keep both tabs open and screens awake.
+        </li>
+      </ol>
+      <p>
+        Files travel directly when possible. Otherwise your laptop relays
+        encrypted data in memory. This local preview uses HTTP, so avoid
+        sensitive files.
+      </p>
+    </dialog>
+  </body>
+</html>

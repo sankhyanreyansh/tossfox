@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+*.log
+.wrangler/
+dist/
+.dev.vars*
+.env*
+*.pem
+wrangler.live.json
+
+*.key
+*.p12
+*.pfx
+.npmrc
