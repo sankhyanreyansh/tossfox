@@ -118,19 +118,19 @@ button svg,
   background: #35210b0a;
   color: #201e1c;
 }
-.primary,
-.save {
-  background: linear-gradient(#d94708, #bd3804);
-  border: 1px solid #c83e07;
+button.primary,
+a.save {
+  background: linear-gradient(#ff702e, #f55513);
+  border: 1px solid #f65815;
+  transition: filter 0.15s, transform 0.15s;
   box-shadow:
     0 3px 7px #e5551526,
     inset 0 1px 0 #ffffff35;
   color: white;
 }
-.primary:hover,
-.save:hover {
-  background: #b53604;
-  box-shadow: 0 4px 12px #dc501e38;
+button.primary:hover,
+a.save:hover {
+  filter: brightness(0.96);
 }
 main {
   width: 100%;
