@@ -4,8 +4,8 @@ import { guides } from './guides.js'
 const repo = 'https://github.com/sankhyanreyansh/tossfox'
 const logo = '<a class="logo" href="/"><img src="/fox.svg" alt="">TossFox</a>'
 const start =
-  '<a class="primary launch" href="/">Open TossFox <span aria-hidden="true">↗</span></a>'
-const footer = `<footer><a href="/guides/" target="_blank" rel="noopener">Transfer guides</a><a href="${repo}" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></footer>`
+  '<a class="primary launch" href="/">Open TossFox</a>'
+const footer = `<footer><a href="/guides/" target="_blank" rel="noopener">Transfer guides</a><a href="${repo}" target="_blank" rel="noopener noreferrer">GitHub</a></footer>`
 const pathFor = (g) => '/guides/' + g.slug + '/'
 const links = (items) =>
   `<ul class="directory">${items.map((g) => `<li><a href="${pathFor(g)}">${g.label}<span aria-hidden="true">→</span></a></li>`).join('')}</ul>`
@@ -60,7 +60,7 @@ function metadata(origin, path, title, description, live) {
 function layout(head, content) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  ${head}<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/guides.css"></head>
- <body class="reading"><header>${logo}${start}</header><main>${content}</main><footer><a href="${repo}" rel="noreferrer">TossFox on GitHub ↗</a></footer></body></html>`
+ <body class="reading"><header>${logo}${start}</header><main>${content}</main><footer><a href="${repo}" rel="noreferrer">TossFox on GitHub</a></footer></body></html>`
 }
 function article(g) {
   return `<article><a class="back" href="/guides/">← Transfer guides</a>
