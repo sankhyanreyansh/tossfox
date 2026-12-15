@@ -12,3 +12,4 @@ wrangler.live.json
 *.p12
 *.pfx
 .npmrc
+dist-live/

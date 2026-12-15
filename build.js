@@ -1,3 +1,4 @@
+import { renderSite } from './site/render.js'
 import { mkdir, copyFile, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 await mkdir('dist', { recursive: true })
@@ -19,7 +20,7 @@ await build({
   define: { TOSSFOX_EDGE: 'true' },
   outfile: 'dist/app.js',
 })
-await copyFile('cloud/_headers', 'dist/_headers')
+
 const html = (await readFile('public/index.html', 'utf8'))
   .replace('open on this Wi-Fi.', 'open online.')
   .replace(
@@ -35,15 +36,16 @@ const html = (await readFile('public/index.html', 'utf8'))
     'Files travel over WebRTC or an encrypted, usage-limited web relay. If a transfer crawls, try switching routes in Devices. Direct connections can reveal your IP address to the other device. Check the code in Devices with the other person before sending.',
   )
 if (html.includes('local preview')) throw Error('Review production copy')
-await writeFile('dist/index.html', html)
 
 // Keep the production domain separate from the default workers.dev preview.
 const config = JSON.parse(await readFile('wrangler.jsonc', 'utf8'))
+const domain = 'tossfox.com'
 const production = {
   ...config,
   name: 'tossfox-live',
+  assets: { ...config.assets, directory: './dist-live' },
   workers_dev: false,
-  routes: [{ pattern: 'tossfox.com', custom_domain: true }],
+  routes: [{ pattern: domain, custom_domain: true }],
 }
 production.assets.run_worker_first = ['/', '/pair/*', '/health']
 await writeFile('wrangler.live.json', JSON.stringify(production, null, 2))
@@ -61,3 +63,24 @@ for (const path of [
   notices.push(path + '\n' + (await readFile('node_modules/' + path, 'utf8')))
 }
 await writeFile('dist/licenses.txt', notices.join('\n\n'))
+
+await mkdir('dist-live', { recursive: true })
+for (const file of [
+  'style.css',
+  'flight.svg',
+  'fox.svg',
+  'inter.woff2',
+  'manrope.woff2',
+  'licenses.txt',
+  'app.js',
+]) {
+  await copyFile('dist/' + file, 'dist-live/' + file)
+}
+for (const live of [false, true]) {
+  await renderSite({
+    dir: live ? 'dist-live' : 'dist',
+    live,
+    origin: 'https://' + domain,
+    app: html,
+  })
+}

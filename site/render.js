@@ -1,0 +1,147 @@
+import { mkdir, writeFile, readFile, copyFile } from 'node:fs/promises'
+import { guides } from './guides.js'
+
+const repo = 'https://github.com/sankhyanreyansh/tossfox'
+const logo = '<a class="logo" href="/"><img src="/fox.svg" alt="">TossFox</a>'
+const start =
+  '<a class="primary launch" href="/">Open TossFox <span aria-hidden="true">↗</span></a>'
+const footer = `<footer><a href="/guides/" target="_blank" rel="noopener">Transfer guides</a><a href="${repo}" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a></footer>`
+const pathFor = (g) => '/guides/' + g.slug + '/'
+const links = (items) =>
+  `<ul class="directory">${items.map((g) => `<li><a href="${pathFor(g)}">${g.label}<span aria-hidden="true">→</span></a></li>`).join('')}</ul>`
+const escape = (s) =>
+  s.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
+function metadata(origin, path, title, description, live) {
+  const url = origin + path
+  const socialOrigin = live
+    ? origin
+    : 'https://tossfox.reyanshsankhyan-dev.workers.dev'
+  const schema = {
+    '@context': 'https://schema.org',
+    url,
+    name: title,
+    description,
+    ...(path === '/'
+      ? {
+          '@type': 'WebApplication',
+          name: 'TossFox',
+          applicationCategory: 'UtilitiesApplication',
+          operatingSystem: 'Any',
+          browserRequirements: 'JavaScript and WebSockets',
+          license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        }
+      : {
+          '@type': path === '/guides/' ? 'CollectionPage' : 'WebPage',
+          isPartOf: { '@type': 'WebSite', name: 'TossFox', url: origin + '/' },
+        }),
+  }
+  return `<title>${escape(title)}</title>
+ <meta name="description" content="${escape(description)}">
+ <meta name="theme-color" content="#faf9f7">
+ ${live ? '' : '<meta name="robots" content="noindex, nofollow">'}
+ <link rel="canonical" href="${url}">
+ <link rel="icon" type="image/png" sizes="48x48" href="/icon-48.png">
+ <link rel="icon" type="image/svg+xml" href="/fox.svg">
+ <link rel="apple-touch-icon" href="/icon-180.png">
+ <link rel="preload" href="/manrope.woff2" as="font" type="font/woff2" crossorigin>
+ <meta property="og:type" content="website">
+ <meta property="og:site_name" content="TossFox">
+ <meta property="og:url" content="${socialOrigin}${path}">
+ <meta property="og:title" content="${escape(title)}">
+ <meta property="og:description" content="${escape(description)}">
+ <meta property="og:image" content="${socialOrigin}/share.png">
+ <meta property="og:image:width" content="1200">
+ <meta property="og:image:height" content="630">
+ <meta property="og:image:alt" content="TossFox — Send files across devices">
+ <meta name="twitter:card" content="summary_large_image">
+ <script type="application/ld+json">${JSON.stringify(schema).replaceAll('<', '\\u003c')}</script>`
+}
+function layout(head, content) {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ ${head}<link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/guides.css"></head>
+ <body class="reading"><header>${logo}${start}</header><main>${content}</main><footer><a href="${repo}" rel="noreferrer">TossFox on GitHub ↗</a></footer></body></html>`
+}
+function article(g) {
+  return `<article><a class="back" href="/guides/">← Transfer guides</a>
+ <h1>${g.title}</h1><p class="intro">${g.intro}</p>
+ <ol class="steps">${g.steps.map(([title, body]) => `<li><h2>${title}</h2><p>${body}</p></li>`).join('')}</ol>
+ ${start}
+ <section>${g.notes.map(([title, body]) => `<h2>${title}</h2><p>${body}</p>`).join('')}</section>
+ <section><h2>Related guides</h2>${links(g.related.map((i) => guides[i]))}</section></article>`
+}
+export async function renderSite({ dir, live, origin, app }) {
+  const head = (...args) => metadata(origin, ...args, live)
+  const home = app
+    .replace(
+      /<title>.*?<\/title>\s*<link rel="icon".*?\/>/,
+      head(
+        '/',
+        'TossFox — Send files between devices with a QR code',
+        'Transfer files, folders and text between phones and computers in your browser. Pair by QR code or private link. No account or app install required.',
+      ),
+    )
+    .replace(
+      'Drop files here',
+      'Drop files here<span class="sr"> to transfer between devices</span>',
+    )
+    .replace('</main>', `</main>${footer}`)
+    .replace(
+      'Check that both screens show the same code.',
+      'Compare these digits with the other person to verify the pairing.',
+    )
+    .replace(
+      '<body>',
+      '<body class="transfer"><noscript>Enable JavaScript to pair devices and transfer files.</noscript>',
+    )
+  await writeFile(dir + '/index.html', home)
+  for (const file of ['icon-48.png', 'icon-180.png', 'share.png', 'guides.css'])
+    await copyFile('site/' + file, dir + '/' + file)
+  const pages = [
+    [
+      '/guides/',
+      'File transfer guides | TossFox',
+      'Step-by-step guides to moving files across Android, Mac, iPhone and Windows. Learn how to pair devices, save large videos and troubleshoot slow transfers.',
+      `<article><div class="mast"><h1>Transfer guides</h1><img src="/flight.svg" alt=""></div>${links(guides)}</article>`,
+    ],
+    ...guides.map((g) => [
+      pathFor(g),
+      g.title + ' | TossFox',
+      g.intro,
+      article(g),
+    ]),
+  ]
+  for (const [path, title, desc, body] of pages) {
+    await mkdir(dir + path, { recursive: true })
+    await writeFile(
+      dir + path + 'index.html',
+      layout(head(path, title, desc), body),
+    )
+  }
+  await writeFile(
+    dir + '/404.html',
+    layout(
+      '<title>Page not found | TossFox</title><meta name="robots" content="noindex">',
+      '<article><h1>Page not found</h1><p>Check the address or open TossFox to start a new transfer.</p></article>',
+    ),
+  )
+  const headers = await readFile('cloud/_headers', 'utf8')
+  await writeFile(
+    dir + '/_headers',
+    headers.trimEnd() + (live ? '\n' : '\n  X-Robots-Tag: noindex, nofollow\n'),
+  )
+  await writeFile(
+    dir + '/robots.txt',
+    'User-agent: *\nDisallow: /pair/\nDisallow: /health\n' +
+      (live ? 'Sitemap: ' + origin + '/sitemap.xml\n' : ''),
+  )
+  const urls = ['/', ...pages.map(([path]) => path)]
+  await writeFile(
+    dir + '/sitemap.xml',
+    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      urls
+        .map((path) => '<url><loc>' + origin + path + '</loc></url>')
+        .join('\n') +
+      '\n</urlset>\n',
+  )
+}

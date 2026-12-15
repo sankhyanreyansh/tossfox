@@ -7,7 +7,7 @@
     "start": "node server.js",
     "build": "node build.js",
     "edge": "npm run build && wrangler dev --local --ip 127.0.0.1 --port 8787 --local-protocol https",
-    "check": "npm run build && wrangler deploy --dry-run && wrangler deploy --config wrangler.live.json --dry-run",
+    "check": "npm run build && node --test site/check.test.js && wrangler deploy --dry-run && wrangler deploy --config wrangler.live.json --dry-run",
     "deploy": "npm run build && wrangler deploy --config wrangler.live.json",
     "preview": "npm run build && wrangler deploy",
     "test:edge": "mkdir -p .wrangler && (cd cloud/test-turn && go build -o ../../.wrangler/test-turn .) && node cloud/test.mjs"

@@ -2,11 +2,13 @@
   font-family: Inter;
   src: url(/inter.woff2);
   font-weight: 100 900;
+  font-display: swap;
 }
 @font-face {
   font-family: Manrope;
   src: url(/manrope.woff2);
   font-weight: 200 800;
+  font-display: swap;
 }
 * {
   box-sizing: border-box;
@@ -118,8 +120,8 @@ button svg,
 }
 .primary,
 .save {
-  background: linear-gradient(#ff702e, #f55513);
-  border: 1px solid #f65815;
+  background: linear-gradient(#d94708, #bd3804);
+  border: 1px solid #c83e07;
   box-shadow:
     0 3px 7px #e5551526,
     inset 0 1px 0 #ffffff35;
@@ -127,7 +129,7 @@ button svg,
 }
 .primary:hover,
 .save:hover {
-  background: #ec4d0b;
+  background: #b53604;
   box-shadow: 0 4px 12px #dc501e38;
 }
 main {
@@ -597,4 +599,80 @@ summary {
 #routeHelp {
   line-height: 1.4;
   margin: 0 0 14px;
+}
+
+:focus-visible {
+  outline: 3px solid #a43707;
+  outline-offset: 4px;
+}
+.transfer main {
+  padding-bottom: clamp(32px, 7svh, 80px);
+}
+footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  padding: 0 20px 20px;
+}
+footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  color: #69615b;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+footer a:hover {
+  color: #a33a0e;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.transfer:has(#peer:not([hidden])) footer {
+  visibility: hidden;
+}
+.transfer noscript {
+  padding: 20px;
+  text-align: center;
+}
+#connection #path {
+  font: 800 17px Manrope;
+  letter-spacing: -0.45px;
+}
+#changeRoute {
+  display: flex;
+}
+#changeRoute[hidden] {
+  display: none;
+}
+#verification {
+  display: block;
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  .transfer main {
+    padding-bottom: 16px;
+  }
+  footer {
+    padding-bottom: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

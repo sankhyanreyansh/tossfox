@@ -47,3 +47,11 @@ ffmpeg -f lavfi -i 'testsrc2=size=1280x720:rate=30' -t 16 -vcodec libx264 -prese
 WS=1 PEER=webkit VIDEO=1 node cloud/bench.mjs
 PEER=webkit VIDEO=1 node cloud/bench.mjs
 ```
+
+## Site assets and search
+
+The build creates two independent asset directories. The default Worker uses `dist/` with a noindex meta tag and response header. Production uses `dist-live/` with canonical URLs based on the domain in `build.js`. The production robots file announces the sitemap. Keep the preview out of search results when updating either build.
+
+Edit the six articles in `site/guides.js`. The guide pages use static HTML and start no pairing sessions. Run `node site/artwork.mjs` with Chrome installed after building to regenerate the sharing card and PNG icons from the local fonts and SVGs. Run `npm run check` again to build and validate the result.
+
+After the custom domain is live, check its HTML and response headers for accidental noindex directives. Verify the domain in Search Console, submit `https://tossfox.com/sitemap.xml` and inspect the homepage and one guide. Avoid submitting invitation URLs or the preview hostname.

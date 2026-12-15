@@ -83,7 +83,7 @@ The hosted build uses Workers for static assets and WebSocket upgrades, and Dura
 3. Run `npx wrangler login`, check the account with `npx wrangler whoami`, then run `npm run check` for a build and two deployment dry runs.
 4. Run `npm run preview` to publish to your public Workers subdomain. Visit `/health`, then test pairing from another network.
 
-**Custom domain:** The release configuration in [build.js](build.js) targets TossFox's own domain and Worker name. Change both before using `npm run deploy`. Review [deployment and spending controls](DEPLOYMENT.md) before opening access.
+**Custom domain:** The release configuration in [build.js](build.js) targets TossFox's own domain and Worker name. Change both before using `npm run deploy`. For your own preview, update the preview social image origin in [site/render.js](site/render.js). Review [deployment and spending controls](DEPLOYMENT.md) before opening access.
 
 ## Development
 
