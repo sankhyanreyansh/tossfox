@@ -45,7 +45,11 @@ const production = {
   name: 'tossfox-live',
   assets: { ...config.assets, directory: './dist-live' },
   workers_dev: false,
-  routes: [{ pattern: domain, custom_domain: true }],
+  routes: [
+    { pattern: domain, custom_domain: true },
+    { pattern: 'www.' + domain, custom_domain: true },
+  ],
+  vars: { ...config.vars, CANONICAL_HOST: domain },
 }
 // Redirect plain HTTP before serving any production route or asset.
 production.assets.run_worker_first = true

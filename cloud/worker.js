@@ -15,6 +15,11 @@ const reject = (status) =>
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
+    if (env.CANONICAL_HOST && url.hostname === 'www.' + env.CANONICAL_HOST) {
+      url.protocol = 'https:'
+      url.hostname = env.CANONICAL_HOST
+      return Response.redirect(url.href, 308)
+    }
     if (
       url.protocol !== 'https:' &&
       !['localhost', '127.0.0.1'].includes(url.hostname)
