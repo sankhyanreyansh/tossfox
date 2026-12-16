@@ -34,13 +34,15 @@ Keep both tabs open until the file is saved. The local server uses HTTP and list
 
 ## Watch a transfer
 
-The Mac on the left sends three files. The Android browser on the right reviews the list and accepts the batch in one tap.
+Scan the Mac’s QR code with an Android phone, drag in a photo, then accept and save it on the phone.
 
 <p align="center">
-  <img src="docs/transfer.gif" width="680" alt="Two browser sessions showing file selection, batch review, acceptance and three completed downloads">
+  <a href="https://github.com/sankhyanreyansh/tossfox/raw/refs/heads/main/docs/transfer.mp4"><img src="docs/transfer.webp" width="800" alt="TossFox pairs a Mac and an Android phone by QR code. Sunset.jpg is sent from the Mac, accepted on the phone and saved. Download the video with sound."></a>
 </p>
 
-*Recorded in Chrome with an emulated Android viewport and sample files.*
+[Download the demo with sound](https://github.com/sankhyanreyansh/tossfox/raw/refs/heads/main/docs/transfer.mp4) · MP4 · 26 seconds · 1080p60 · 9.7 MB
+
+*Based on a real transfer between WebKit on macOS and Chrome in Android emulation. The devices, scan and progress are animated.*
 
 | To send… | Use… |
 | --- | --- |
