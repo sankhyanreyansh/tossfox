@@ -9,10 +9,10 @@ Use Node 22.12+ (tested with Node 26), Chrome, and Go 1.26.5+ for the isolated r
 1. Run `npm ci` and `npm run check`. The latter builds the static bundle and performs two deployment dry runs. The generated `wrangler.live.json` comes from `build.js` and `wrangler.jsonc`.
 2. Run `npm run edge`. This serves the Worker locally on loopback using a development HTTPS certificate. It is not a phone-accessible public site.
 3. From a second shell run `npm run test:edge`. The test browser ignores the self-signed certificate for this loopback test. Both browser contexts use the production signaling client. Tests validate the Cloudflare ICE response format with fixtures, then substitute an isolated direct path or a local Pion TURN server for remote services. They verify the selected path with WebRTC statistics. The test-only Go server uses a random port and password and only permits loopback peers. No Go binary is deployed.
-4. For the separate LAN build use `npm start` and `LARGE_RELAY=1 npm test` in another shell. These extended tests include file integrity checks across mid-transfer outages.
+4. For the separate LAN build use `npm start` and `LARGE_RELAY=1 npm test` in another shell. These extended tests include file integrity checks across mid-transfer outages. Run `node resume.test.mjs` to close both browsers, restart their isolated profiles and verify transmitted bytes, changed-file handling and cleanup. Set `PEER=webkit` or `PEER=firefox` for another receiver.
 
 5. Run `node --test cloud/guards.test.js` for consent, window and budget boundaries. With the local Worker running, use `LOCAL=1 node cloud/smoke.mjs` for a direct-to-relay switch and verified downloads in both directions.
-6. After building the test fixture, `PEER=firefox node cloud/bench.mjs` or `PEER=webkit node cloud/bench.mjs` uses an installed Playwright browser with Chrome. Add `WS=1` to force the encrypted web relay. For a slow WebRTC path run `DELAY_MS=125 DROP_EVERY=50 BYTES=500000 node cloud/bench.mjs`. For a mid-transfer switch run `SWITCH=1 DELAY_MS=125 DROP_EVERY=50 BYTES=1600000 node cloud/bench.mjs`. Delay and loss apply only to the loopback TURN fixture, so the switch test checks recovery, not comparative speed.
+6. After building the test fixture, `PEER=firefox node cloud/bench.mjs` or `PEER=webkit node cloud/bench.mjs` uses an installed Playwright browser with Chrome. Add `WS=1` to force the encrypted web relay. For a slow WebRTC path run `DELAY_MS=125 DROP_EVERY=50 BYTES=500000 node cloud/bench.mjs`. For an automatic mid-transfer switch run `SWITCH=1 DELAY_MS=125 DROP_EVERY=50 BYTES=7000000 node cloud/bench.mjs`. Delay and loss apply only to the loopback TURN fixture, so the switch test checks recovery, not comparative speed.
 
 ## Before going live
 
@@ -40,7 +40,7 @@ With a current build, run `npx wrangler dev --local --ip 127.0.0.1 --port 8791 -
 
 With the Playwright WebKit browser installed, run `node cloud/storage-test.mjs` and `PERSIST=1 node cloud/storage-test.mjs` to test both ephemeral and persistent profiles. Both verify that temporary records have been cleared and that the download still works twice. Use `MIB=205` for a larger fixture or `PEER=chrome` for an isolated Chrome profile.
 
-For an end-to-end local check, start the local Worker and build the TURN fixture as above. Generate a video larger than the 32 MiB staging threshold with FFmpeg and test both routes.
+For an end-to-end local check, start the local Worker and build the TURN fixture as above. Generate a video larger than 32 MiB with FFmpeg and test both routes.
 
 ```sh
 ffmpeg -f lavfi -i 'testsrc2=size=1280x720:rate=30' -t 16 -vcodec libx264 -preset ultrafast -b:v 20M -movflags +faststart .wrangler/receiver-check.mp4

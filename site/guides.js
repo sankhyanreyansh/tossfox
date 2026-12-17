@@ -168,11 +168,15 @@ export const guides = [
       ],
       [
         'Speed dropped mid-transfer',
-        'If you see <b>Try encrypted relay</b>, you’re using WebRTC. Switching can help on some networks. If you see <b>Retry direct connection</b>, the web relay is already in use. Leave both pages open during the switch.',
+        'TossFox adjusts how much data it sends at once. On a persistently slow direct transfer, it can try the encrypted relay if the remaining data fits. If the relay helps too little, TossFox retries WebRTC. You can override the route in <b>Devices</b>.',
       ],
       [
         'What if the connection drops?',
-        'TossFox can resume after a brief interruption while both tabs are alive. Reloading the page, closing it or letting the browser discard it loses the transfer. For a long break, use Pause and keep the tabs open.',
+        'Leave both tabs open for automatic reconnection. If a tab closed, reopen TossFox in the same browsers within 24 hours. Remembered devices reconnect automatically. For a one-time pairing, reopen both pages and scan a fresh code. Send the same file and accept again. TossFox verifies the saved portion before continuing.',
+      ],
+      [
+        'Why did my transfer restart at zero?',
+        'The receiver needs a complete 512 KiB block in local browser storage. Canceling, clearing site data, private browsing or low storage can remove or prevent checkpoints. A renamed file or changed prefix also starts a new transfer. For batches, select only unfinished files.',
       ],
     ],
     related: [5, 3, 7],
@@ -208,7 +212,7 @@ export const guides = [
       ],
       [
         'What stays on my device?',
-        'Remembered pairings keep a local secret. Large downloads may use temporary browser storage. After a crash, old pieces are cleaned up during a later staged transfer. Read the <a href="https://github.com/sankhyanreyansh/tossfox/blob/main/SECURITY-REVIEW.md">security review</a> before deploying.',
+        'Remembered pairings keep a local secret. The receiver can keep partial files locally for recovery. TossFox clears checkpoints older than 24 hours when opened. Read the <a href="https://github.com/sankhyanreyansh/tossfox/blob/main/SECURITY-REVIEW.md">security review</a> before deploying.',
       ],
     ],
     related: [4, 2, 6],

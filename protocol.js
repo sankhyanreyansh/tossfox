@@ -64,3 +64,49 @@ export function windowBytes(bytesPerSecond) {
     Math.max(4, Math.min(32, Math.ceil((bytesPerSecond * 0.65) / unit))) * unit
   )
 }
+
+export const checkpoint = 512 * 1024
+export function validOffset(n, size) {
+  return (
+    Number.isSafeInteger(n) &&
+    n > 0 &&
+    n <= size &&
+    (n === size || n % checkpoint === 0)
+  )
+}
+
+// Measure delivered bytes, excluding time paused, verifying or reconnecting.
+// Only the sender initiates a trial. Give a new route time to warm up and
+// require a meaningful improvement to keep using the shared relay.
+export class Flow {
+  constructor(offset, now) {
+    this.base = offset
+    this.start = this.sample = now
+    this.window = windowBytes(0)
+    this.rate = 0
+    this.slowSince = null
+  }
+  update(total, now, rtt) {
+    const elapsed = now - this.sample
+    if (elapsed < 250) return
+    const speed = ((total - this.base) * 1000) / elapsed
+    this.rate = this.rate ? 0.65 * this.rate + 0.35 * speed : speed
+    // Allow extra data in flight on long paths. Probe upward on new highs,
+    // but avoid letting one burst fill the entire send queue.
+    const target = windowBytes(
+      Math.max(this.rate, speed) *
+        (Number.isFinite(rtt) ? Math.min(2, 1 + rtt * 2) : 1),
+    )
+    this.window = Math.min(target, this.window * 2)
+    this.sample = now
+    this.base = total
+    if (this.rate >= 256 * 1024 || speed >= 320 * 1024) this.slowSince = null
+    else this.slowSince ??= now
+  }
+  shouldSwitch(left, trialRate = 0) {
+    if (!this.rate || left < 15 * this.rate || this.sample - this.start < 8000)
+      return false
+    if (trialRate) return this.rate < trialRate * 1.15
+    return this.slowSince !== null && this.sample - this.slowSince >= 6000
+  }
+}

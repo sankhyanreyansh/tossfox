@@ -1,8 +1,11 @@
-// On HTTP LAN pages the system save picker is usually unavailable. Write
-// large transfers to temporary IndexedDB byte buffers, ordered by part number.
-// Only the receiving device owns this storage.
+// Only the receiver keeps file data. The v1 store also contains legacy chunks
+// keyed by [timestamp, nonce, index]. New manifests use a string key and their
+// chunks use [key, index], so a manifest scan never reads the file contents.
 const MiB = 1024 * 1024
 const media = { type: 'application/octet-stream' }
+const day = 86400000
+const random = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
+const parts = (key) => IDBKeyRange.bound([key], [key, Infinity])
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -13,72 +16,186 @@ function openDB() {
   })
 }
 
-function transaction(db, run) {
+function transaction(db, run, mode = 'readwrite') {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction('parts', 'readwrite')
-    tx.onabort = () => reject(tx.error)
+    const tx = db.transaction('parts', mode)
+    tx.onabort = () => reject(tx.error || Error('Storage interrupted'))
     const request = run(tx.objectStore('parts'))
-    tx.oncomplete = () => resolve(request.result)
+    tx.oncomplete = () => resolve(request?.result)
   })
 }
 
-async function stage(file) {
-  const estimate = await navigator.storage?.estimate?.().catch(() => null)
-  if (estimate && estimate.quota - estimate.usage < file.size)
-    throw new DOMException('Not enough storage', 'QuotaExceededError')
+export async function cleanExpired() {
   const db = await openDB()
-  const now = Date.now()
-  const prefix = [now, crypto.getRandomValues(new Uint32Array(2)).join('-')]
-  const range = IDBKeyRange.bound(prefix, [...prefix, Infinity])
-  // Clear abandoned uploads left by a crashed browser on the next large transfer.
-  await transaction(db, (s) =>
-    s.delete(IDBKeyRange.upperBound([now - 86400000])),
-  )
-  let index = 0,
-    cleaned = false
-  async function abort() {
-    if (cleaned) return
-    cleaned = true
+  try {
+    const cutoff = Date.now() - day
+    await transaction(db, (s) => {
+      s.delete(IDBKeyRange.bound([0], [cutoff]))
+      const scan = s.openCursor(IDBKeyRange.upperBound([]))
+      scan.onsuccess = () => {
+        const entry = scan.result
+        if (!entry) return
+        if (entry.value.updated < cutoff) {
+          s.delete(parts(entry.key))
+          entry.delete()
+        }
+        entry.continue()
+      }
+    })
+  } finally {
+    db.close()
+  }
+}
+
+async function stage(file, key, writer, available) {
+  const db = await openDB()
+  const owner = random()
+  let count = 0,
+    offset = 0,
+    closed = false
+  // Check the owner inside each write transaction. A stale tab cannot
+  // append to or erase progress claimed by a newer acceptance.
+  function mutate(change, claim = false) {
+    return transaction(db, (store) => {
+      const read = store.get(key)
+      read.onsuccess = () => {
+        const previous = read.result
+        if (!claim && previous?.owner !== owner)
+          return store.transaction.abort()
+        try {
+          change(store, previous)
+        } catch {
+          store.transaction.abort()
+        }
+      }
+    })
+  }
+  function commit(store) {
+    store.put({ owner, count, offset, updated: Date.now() }, key)
+  }
+  try {
+    await mutate((store, previous) => {
+      if (
+        previous &&
+        previous.updated >= Date.now() - day &&
+        previous.offset <= file.size
+      ) {
+        count = previous.count
+        offset = previous.offset
+      } else store.delete(parts(key))
+      if (available < file.size - offset + (writer ? file.size : 0))
+        throw Error('Not enough storage')
+      commit(store)
+    }, true)
+  } catch (err) {
+    db.close()
+    throw err
+  }
+  async function read(i) {
+    const bytes = await transaction(
+      db,
+      (s) => {
+        // Read the owner and bytes in the same snapshot, including when
+        // exporting to the system picker after the final integrity check.
+        const meta = s.get(key)
+        meta.onsuccess = () => {
+          if (meta.result?.owner !== owner) s.transaction.abort()
+        }
+        return s.get([key, i])
+      },
+      'readonly',
+    )
+    if (!(bytes instanceof ArrayBuffer)) throw Error('Missing temporary data')
+    return new Uint8Array(bytes)
+  }
+  async function release(remove) {
+    if (closed) return
+    closed = true
     try {
-      await transaction(db, (s) => s.delete(range))
+      if (remove || !offset)
+        await mutate((s) => {
+          s.delete(parts(key))
+          s.delete(key)
+        })
     } finally {
       db.close()
     }
   }
   return {
+    offset,
+    async restore(hash) {
+      let length = 0
+      for (let i = 0; i < count; i++) {
+        const bytes = await read(i)
+        length += bytes.length
+        hash.update(bytes)
+      }
+      if (length !== offset) throw Error('Incomplete checkpoint')
+    },
+    async restart() {
+      await mutate((store) => {
+        count = offset = 0
+        store.delete(parts(key))
+        commit(store)
+      })
+    },
     async write(blob) {
-      // WebKit may refuse Blob records in private browsing. In regular
-      // browsing, a Blob read from IndexedDB can still point to its backing
-      // file after the record is deleted. Store the bytes themselves instead.
+      // WebKit Blob records can depend on deleted backing files. Persist
+      // plain buffers and advance the checkpoint in the same transaction.
       const bytes = await blob.arrayBuffer()
-      await transaction(db, (s) => s.add(bytes, [...prefix, index++]))
+      await mutate((store) => {
+        store.add(bytes, [key, count++])
+        offset += bytes.byteLength
+        commit(store)
+      })
     },
     async finish() {
       try {
-        // Snapshot each buffer before cleanup. Avoid loading the entire
-        // file into a single JS array of ArrayBuffers on mobile devices.
-        const parts = []
-        for (let i = 0; i < index; i++) {
-          const bytes = await transaction(db, (s) => s.get([...prefix, i]))
-          if (!(bytes instanceof ArrayBuffer))
-            throw Error('Missing temporary data')
-          parts.push(new Blob([bytes]))
+        const blobs = []
+        let length = 0
+        for (let i = 0; i < count; i++) {
+          const bytes = await read(i)
+          length += bytes.length
+          if (writer) await writer.write(bytes)
+          else blobs.push(new Blob([bytes]))
         }
-        const result = new Blob(parts, media)
-        if (result.size !== file.size) throw Error('Incomplete temporary file')
-        return URL.createObjectURL(result)
-      } finally {
-        await abort()
+        if (length !== file.size) throw Error('Incomplete temporary file')
+        if (writer) await writer.close()
+        const url = writer ? null : URL.createObjectURL(new Blob(blobs, media))
+        await release(true)
+        return url
+      } catch (error) {
+        await writer?.abort().catch(() => {})
+        throw error
       }
     },
-    abort,
+    async abort(keep = false) {
+      await Promise.all([release(!keep), writer?.abort().catch(() => {})])
+    },
   }
 }
 
-export async function destination(file, batch = false) {
+export async function destination(file, batch = false, key) {
+  let writer
   if (!batch && file.size > 200 * MiB && window.showSaveFilePicker) {
     const handle = await window.showSaveFilePicker({ suggestedName: file.name })
-    const writer = await handle.createWritable()
+    writer = await handle.createWritable()
+  }
+  if (key || (file.size > 32 * MiB && !writer)) {
+    const estimate = await navigator.storage?.estimate?.().catch(() => null)
+    try {
+      return await stage(
+        file,
+        key || random(),
+        writer,
+        estimate ? estimate.quota - estimate.usage : Infinity,
+      )
+    } catch (error) {
+      // Preserve the streaming and small-file paths in restricted profiles.
+      if (!writer && file.size > 32 * MiB) throw error
+    }
+  }
+  if (writer)
     return {
       write: (blob) => writer.write(blob),
       finish: async () => {
@@ -87,14 +204,12 @@ export async function destination(file, batch = false) {
       },
       abort: () => writer.abort(),
     }
-  }
-  if (file.size > 32 * MiB) return stage(file)
-  const parts = []
+  const blobs = []
   return {
-    write: (blob) => parts.push(blob),
-    finish: () => URL.createObjectURL(new Blob(parts, media)),
+    write: (blob) => blobs.push(blob),
+    finish: () => URL.createObjectURL(new Blob(blobs, media)),
     abort: async () => {
-      parts.length = 0
+      blobs.length = 0
     },
   }
 }

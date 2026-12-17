@@ -27,6 +27,9 @@ export function connect({
     ended = false,
     channel
   let preferRelay = false
+  let manual = false
+  let trial = false
+  let retriedDirect = false
   let retryDelay = 500
   let rx = 0,
     sent = 0,
@@ -70,11 +73,14 @@ export function connect({
         throw Error('Invalid session')
       if (synced) throw Error('Unexpected checkpoint')
       if (peerRun && peerRun !== msg.run) {
-        // A reloaded browser has lost file handles and its receive buffers.
+        // New page, new consent. File checkpoints are negotiated separately.
         rx = sent = 0
         pending = []
         reset()
       }
+      manual ||= msg.manual === true
+      trial =
+        !manual && channel.type === 'relay' && (trial || msg.trial === true)
       peerRun = msg.run
       if (msg.peer === run) confirm(msg.n)
       for (const item of pending) active.send(item)
@@ -110,6 +116,7 @@ export function connect({
     const wire = dial({
       saved: record,
       preferRelay,
+      trial,
       invite,
       label,
       pathChanged,
@@ -128,7 +135,7 @@ export function connect({
         if (ended || active !== wire) return
         channel = { name, type }
         contact = identity
-        wire.send({ wire: 'sync', run, peer: peerRun, n: rx })
+        wire.send({ wire: 'sync', run, peer: peerRun, n: rx, manual, trial })
       },
       received(msg) {
         if (active !== wire || ended) return
@@ -138,12 +145,19 @@ export function connect({
           stop('Could not synchronize the connection.')
         }
       },
-      closed(reason, deliberate) {
+      closed(reason, deliberate, relayDenied) {
         sockets.delete(wire)
         if (record) listeners.delete(record.secret)
         if (ended || (active && active !== wire)) return
         if (!active && reason === 'Invitation expired') return attempt(null)
         if (!active && record) return attempt(record, 3000)
+        // A failed automatic trial may retry the direct path once. A second
+        // refusal is final, including when WebRTC cannot be established.
+        if (relayDenied && !manual && !retriedDirect) {
+          retriedDirect = true
+          trial = preferRelay = false
+          deliberate = false
+        }
         if (deliberate || !contact) return stop(reason, false)
         active = null
         synced = false
@@ -160,9 +174,12 @@ export function connect({
   return {
     close: stop,
     remaining: () => active?.remaining() ?? Infinity,
-    changeRoute() {
+    automatic: () => !manual,
+    changeRoute(automatic = false) {
       if (!synced || !active) return
+      if (!automatic) manual = true
       preferRelay = channel.type === 'direct'
+      trial = automatic && preferRelay
       active.close('Changing connection')
     },
     forget(secret) {

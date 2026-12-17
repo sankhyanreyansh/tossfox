@@ -18,6 +18,7 @@ export function dial({
   closed,
   pathChanged,
   preferRelay,
+  trial,
 }) {
   const host = saved ? saved.host : !invite
   const token = saved?.secret || invite || bytesToHex(nacl.randomBytes(16))
@@ -127,7 +128,7 @@ export function dial({
     socket.send(packet)
   }
 
-  function close(reason, deliberate = false) {
+  function close(reason, deliberate = false, relayDenied = false) {
     if (stopped) return
     stopped = true
     clearTimeout(timeout)
@@ -136,7 +137,7 @@ export function dial({
     clearTimeout(handshake)
     socket.close(deliberate ? 4010 : 4000)
     pc?.close()
-    closed(reason, deliberate)
+    closed(reason, deliberate, relayDenied && trial)
   }
 
   function setRoute(type) {
@@ -224,6 +225,7 @@ export function dial({
         const pub = hexToBytes(msg.pub)
         if (!nacl.scalarMult(keys.secretKey, pub).some(Boolean))
           return close('Invalid device key.', true)
+        trial ||= msg.trial === true && msg.relay === true
         peer = msg.name
         contact = saved || {
           host,
@@ -307,6 +309,7 @@ export function dial({
                   ? 'Device disconnected.'
                   : 'Connection lost. Check your Wi-Fi and try again.',
       [4003, 4010, 4011].includes(e.code),
+      e.code === 4011,
     )
   let chain = Promise.resolve()
   socket.onmessage = ({ data }) => {
@@ -324,6 +327,7 @@ export function dial({
           type: 'hello',
           pub: bytesToHex(keys.publicKey),
           relay: preferRelay,
+          trial,
           name: label(),
           rtc: !!window.RTCPeerConnection,
         })

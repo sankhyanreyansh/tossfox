@@ -1,7 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reserve, block, charge, pairLimit } from './budget.js'
-import { Batch, windowBytes } from '../protocol.js'
+import {
+  Batch,
+  windowBytes,
+  Flow,
+  validOffset,
+  checkpoint,
+} from '../protocol.js'
 function memory() {
   const db = new Map()
   return {
@@ -65,4 +71,42 @@ test('sender window is bounded and aligned to acknowledgements', () => {
   assert.equal(windowBytes(0), 512 * 1024)
   assert.equal(windowBytes(1234567) % (128 * 1024), 0)
   assert.equal(windowBytes(1e9), 4 * 1024 ** 2)
+})
+test('checkpoints must be aligned, bounded or exactly at EOF', () => {
+  const size = 2 * checkpoint + 7
+  for (const n of [0, -1, Infinity, NaN, '524288', checkpoint - 1, size + 1])
+    assert.equal(validOffset(n, size), false)
+  for (const n of [checkpoint, 2 * checkpoint, size])
+    assert.ok(validOffset(n, size))
+})
+
+test('automatic route trial requires sustained slow delivery, enough work and a warm route', () => {
+  const flow = new Flow(0, 0)
+  const rate = 180 * 1024
+  for (let i = 1; i <= 7; i++) {
+    flow.update(rate * i, i * 1000)
+    assert.equal(flow.shouldSwitch(rate * 30), false)
+  }
+  flow.update(rate * 8, 8000)
+  assert.equal(flow.shouldSwitch(rate * 10), false)
+  assert.equal(flow.shouldSwitch(rate * 30), true)
+  assert.equal(flow.shouldSwitch(rate * 30, rate), true)
+  assert.equal(flow.shouldSwitch(rate * 30, rate / 2), false)
+  flow.update(rate * 12, 9000)
+  assert.equal(flow.shouldSwitch(rate * 30), false)
+  const fresh = new Flow(rate * 12, 40000)
+  fresh.update(rate * 13, 41000)
+  assert.equal(fresh.shouldSwitch(rate * 30), false)
+})
+
+test('long latency grows the window without exceeding the pending queue bound', () => {
+  const fast = new Flow(0, 0),
+    distant = new Flow(0, 0)
+  for (let i = 1; i <= 10; i++) {
+    fast.update(i * 1048576, 1000 * i, 0)
+    distant.update(i * 1048576, 1000 * i, 0.3)
+  }
+  assert.ok(distant.window > fast.window)
+  distant.update(1e9, 11000, 1)
+  assert.ok(distant.window <= 4 * 1048576)
 })

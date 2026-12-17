@@ -106,16 +106,14 @@ try {
     const start = Date.now()
     await accept.click()
     if (process.env.SWITCH) {
-      const action = from
-        .locator('.item button:visible')
-        .filter({ hasText: 'Try encrypted relay' })
-      await action.click({ timeout: 45000 })
       await to.waitForFunction(
         () =>
           document.querySelector('#path').textContent === 'Encrypted web relay',
+        undefined,
+        { timeout: 45000 },
       )
       console.log(
-        'Switched during slow transfer after',
+        'Automatically switched during slow transfer after',
         Date.now() - start,
         'ms',
       )

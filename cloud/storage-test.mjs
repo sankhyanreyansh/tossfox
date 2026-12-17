@@ -62,6 +62,34 @@ try {
     assert.equal(remaining, 0, 'Temporary records must be removed before Save')
   }
   console.log('Prepared', size)
+  await page.evaluate(async () => {
+    const { destination, cleanExpired } = await import('/storage.js')
+    const key = 'a'.repeat(64)
+    const file = { name: 'partial', size: 1048576 }
+    const first = await destination(file, false, key)
+    const block = new Blob([new Uint8Array(524288).fill(17)])
+    await first.write(block)
+    const second = await destination(file, false, key)
+    if (second.offset !== block.size) throw Error('Missing checkpoint')
+    await first.abort().catch(() => {})
+    await second.restore({
+      update(bytes) {
+        if (bytes.some((b) => b !== 17)) throw Error('Wrong bytes')
+      },
+    })
+    await second.abort(true)
+    const clock = Date.now
+    try {
+      Date.now = () => clock() + 86400001
+      await cleanExpired()
+    } finally {
+      Date.now = clock
+    }
+    const third = await destination(file, false, key)
+    if (third.offset) throw Error('Saved progress should have expired')
+    await third.abort()
+  })
+  console.log('Ownership and expiry verified')
   for (let i = 0; i < 2; i++) {
     const event = page.waitForEvent('download')
     await page.click('a')

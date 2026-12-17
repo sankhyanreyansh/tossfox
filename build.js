@@ -33,7 +33,7 @@ const html = (await readFile('public/index.html', 'utf8'))
   )
   .replace(
     /Files travel directly when possible\.[\s\S]*?sensitive files\./,
-    'Files travel over WebRTC or an encrypted, usage-limited web relay. If a transfer crawls, try switching routes in Devices. Direct connections can reveal your IP address to the other device. Check the code in Devices with the other person before sending.',
+    'Files travel over WebRTC or an encrypted, usage-limited web relay. TossFox adjusts speed and can switch routes automatically. Choose a route in Devices to override it. Direct connections can reveal your IP address to the other device. Check the code in Devices with the other person before sending.',
   )
 if (html.includes('local preview')) throw Error('Review production copy')
 

@@ -30,26 +30,19 @@ npm start
 2. Scan **your own screen's QR code** with the phone camera, or open the copied link on the second device.
 3. Drop a file on either screen. Choose **Send file** on one device, then **Accept** and **Save file** on the other.
 
-Keep both tabs open until the file is saved. The local server uses HTTP and listens on your network. Keep it off the public internet. If the phone can't connect, check [LAN setup and troubleshooting](docs/local.md).
+Keep the HTTP server on a trusted LAN. [Troubleshooting](docs/local.md)
 
 ## Watch a transfer
-
-Scan the Mac’s QR code with an Android phone, drag in a photo, then accept and save it on the phone.
 
 <p align="center">
   <a href="https://github.com/sankhyanreyansh/tossfox/raw/refs/heads/main/docs/transfer.mp4"><img src="docs/transfer.webp" width="800" alt="TossFox pairs a Mac and an Android phone by QR code. Sunset.jpg is sent from the Mac, accepted on the phone and saved. Download the video with sound."></a>
 </p>
 
-[Download the demo with sound](https://github.com/sankhyanreyansh/tossfox/raw/refs/heads/main/docs/transfer.mp4) · MP4 · 26 seconds · 1080p60 · 9.7 MB
+*26-second demo based on a real transfer. The devices, scan and progress are animated.*
 
-*Based on a real transfer between WebKit on macOS and Chrome in Android emulation. The devices, scan and progress are animated.*
+Send files, folders (as ZIPs), pasted screenshots or text. Choose **Remember device** on both ends to reconnect automatically.
 
-| To send… | Use… |
-| --- | --- |
-| A folder | **Choose folder** or drag a directory onto the page. The receiver gets a ZIP with relative paths preserved. |
-| A screenshot | Paste it directly onto the page after pairing. |
-| A link or a short note | **Send text or link**. The receiver can copy up to 6,000 characters. |
-| Files to the same device tomorrow | **Remember device** on one screen, then confirm on the other. Open the same site in both browsers to reconnect. |
+**Closed a tab?** Reopen TossFox in the same browsers within 24 hours. Pair again if needed, then send and accept the same file. TossFox verifies saved progress and transfers the remaining bytes. Cancel clears progress.
 
 ## How it works
 
@@ -62,21 +55,12 @@ flowchart LR
     R <-.->|"Encrypted frames"| B
 ```
 
-**Pairing.** An invitation carries a random secret in its URL fragment. The browsers derive a room ID from that secret. The server matches two connections using the ID. Compare the six digits in **Devices** with the other person before sharing sensitive files.
+- **Pairing** uses a secret in the link fragment. Compare the six digits in **Devices** before sharing sensitive files. Direct WebRTC can reveal your IP to the peer.
+- **Speed** adapts to delivery rate and latency. The hosted app can try the encrypted relay on slow connections. Override the route in **Devices**.
+- **Recovery** replays missing messages after short outages. The receiver can save 512 KiB checkpoints in local browser storage and verifies SHA-256 before delivery. Both tabs must be open for data to move. No server stores your file.
+- **Limits** depend on device storage and browser support. The hosted web relay shares 1 GiB per connection including overhead, 8 GiB per UTC day and 100 GiB per month.
 
-**Transfer.** The browsers try a WebRTC data channel first. If that fails, the server forwards encrypted data over WebSockets. On the hosted build, open **Devices** to see the route or switch during a slow transfer. Direct connections can reveal each peer's IP address to the other.
-
-**Recovery.** Each browser tracks acknowledged data. After a brief interruption the sender replays the missing portion. The receiver checks the completed file against the sender's SHA-256 digest. Refreshing or closing a tab loses the active transfer.
-
-### Where does the file go?
-
-The receiver prepares the download locally. TossFox has no server-side file store. Both people need to be online at the same time.
-
-- **Direct transfers** have no application size limit. Available storage, memory and browser download limits still apply.
-- **The hosted web relay** allows 1 GiB per connection across both directions, including overhead. Default shared budgets are 8 GiB per UTC day and 100 GiB per calendar month.
-- **Browser storage** stages files over 32 MiB in IndexedDB unless the browser can write directly to a chosen file. Remembered devices store a pairing secret locally. Use **Devices → Forget** on shared computers.
-
-See the [security review](SECURITY-REVIEW.md) for the trust model, cleanup behavior and remaining risks.
+[Security and storage details](SECURITY-REVIEW.md)
 
 ## Host it on Cloudflare
 
@@ -96,6 +80,7 @@ The hosted build uses Workers for static assets and WebSocket upgrades, and Dura
 | `node --test cloud/guards.test.js` | Batch consent, relay quotas and transfer windows |
 | `npm run check` | Browser bundle and Worker configurations |
 | `npm test` | Two-browser transfers with the local server running |
+| `node resume.test.mjs` | Restart recovery and byte counts with the local server running |
 | `npm run test:edge` | Pairing, reconnection and WebRTC routes with the local Worker running |
 
 [Contributing](CONTRIBUTING.md) · [Reporting a vulnerability](SECURITY.md) · [GNU AGPL v3 only](LICENSE)

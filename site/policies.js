@@ -1,7 +1,7 @@
 const repo = 'https://github.com/sankhyanreyansh/tossfox'
 const contact = `<p>Reyansh Sankhyan runs TossFox. For public questions, use <a href="${repo}/issues">GitHub Issues</a>. For private privacy or security concerns, use the <a href="${repo}/security/advisories/new">private reporting form</a> with a GitHub account. Describe the issue without sharing files, pairing links or credentials.</p>`
 const page = (title, body) =>
-  `<article><h1>${title}</h1><p>Effective December 15, 2026</p>${body}</article>`
+  `<article><h1>${title}</h1><p>Effective December ${title === 'Privacy' ? 17 : 15}, 2026</p>${body}</article>`
 export const policies = [
   [
     '/privacy/',
@@ -17,7 +17,7 @@ export const policies = [
 <h2>How long data lasts</h2>
 <p>The invitation secret stays in the link fragment in your browser. Anyone with the full link can try to join. Unused invitations expire after ten minutes. Active connection state lasts for the session. Shared usage counters roll over daily and monthly. Cloudflare may keep separate operational or security logs and process data across countries under its <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a>. TossFox does not set a fixed deletion period for those logs.</p>
 <h2>On your device</h2>
-<p>Your browser can save device names and pairing secrets until you forget a device or clear site data. Choose Devices, then Forget on both ends. Large files may use temporary, unencrypted browser storage. TossFox normally removes those pieces after preparing the download or canceling. After a crash, pieces older than a day are cleared on the next staged transfer. Clear site data to remove them sooner. Saved downloads remain on your device.</p>
+<p>Your browser can save device names and pairing secrets until you forget a device or clear site data. Choose Devices, then Forget on both ends. To resume interrupted transfers, the receiving browser can keep unencrypted file pieces, a file fingerprint, byte counts and a timestamp locally. After you accept a matching offer, the sender can learn how much progress is saved. Both devices verify that portion before continuing. TossFox removes the pieces when it prepares the completed download or you cancel. It clears abandoned pieces older than 24 hours the next time you open TossFox. Clear site data to remove them sooner. Saved downloads remain on your device.</p>
 <h2>Your choices and rights</h2>
 <p>We process data to provide the service you request and for our legitimate interests in reliability, security and abuse prevention. Depending on your location you may have rights to access, correct, erase, restrict, object to or obtain a copy of personal data, and to complain to a privacy regulator. We may have no record that identifies your transfer. GitHub processes reports under its own privacy policy.</p>
 ${contact}</section>`,

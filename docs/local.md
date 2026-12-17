@@ -20,7 +20,7 @@ Open **Devices** on each device to change its own name. Pair by QR once, choose 
 
 Each browser stores a shared pairing secret and the device name locally after approval. **Disconnect** ends the current session. **Devices → Forget** removes a saved pairing locally and asks a connected peer to remove it too. If the peer was offline, remove its entry there as well. Clearing browser data, using another browser or changing the site address can require another QR scan.
 
-Brief network drops are recoverable even for a one-time pairing. Keep both tabs alive and return to the same Wi-Fi. The peers exchange session IDs and ordered message counts, replay unacknowledged frames and verify the completed file. A reload or browser eviction loses the active transfer even when the devices reconnect.
+Brief network drops are recoverable even for a one-time pairing. Keep both tabs alive and return to the same Wi-Fi. The peers exchange session IDs and ordered message counts, replay unacknowledged frames and verify the completed file. After a reload or browser restart, reopen the same site in both original browser profiles within 24 hours. Use a fresh QR code for one-time pairings. Send and accept the same file again. The receiver checks saved blocks against the sender’s SHA-256 digest and continues at the verified offset. For batches, reselect only unfinished items. Cancel discards progress.
 
 ## Folders and batches
 
@@ -34,7 +34,7 @@ This is a LAN preview. Use non-sensitive test files. The page is served via HTTP
 
 The URL fragment holds a random invitation secret. The server matches WebSockets by a derived room ID. Clients encrypt signaling and fallback data with TweetNaCl. WebRTC uses a reliable ordered data channel with local ICE candidates. If unavailable, the server forwards encrypted frames in memory. No cloud services, external STUN servers, or server-side file storage are required.
 
-Each transfer uses 16 KiB frames, an adaptive 512 KiB to 4 MiB acknowledgement window and SHA-256 verification. Files over 32 MiB use temporary browser storage on the receiver. For individually accepted files, when the system save picker is available (for example in Chrome on localhost), files over 200 MiB stream to the chosen destination. Otherwise, the browser stages 4 MiB pieces in IndexedDB and combines the verified file into a downloadable Blob. There is no fixed file size ceiling in TossFox. Storage quota, export memory, and browser download limits still apply. Leave room for both temporary data and the final download.
+Each transfer uses 16 KiB frames, an adaptive 512 KiB to 4 MiB acknowledgement window and SHA-256 verification. Files larger than 512 KiB can use receiver-side IndexedDB checkpoints. For individually accepted files over 200 MiB with a system save picker, the receiver copies verified data to the chosen destination. With insufficient staging space it can stream directly there without checkpoints. Other downloads use a Blob. Without browser storage, files up to 32 MiB can still transfer in memory. There is no fixed file size ceiling in TossFox. Storage quota, export memory, and browser download limits still apply. Leave room for both temporary data and the final download.
 
 TossFox removes staged data after export, cancellation or an intentional disconnect. After a tab crash, leftover pieces older than a day are cleared on the next staged transfer. Clearing site data also removes them. Device labels can be changed by the other user. Confirm who scanned the code before remembering a device.
 

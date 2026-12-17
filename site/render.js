@@ -183,7 +183,7 @@ export async function renderSite({ dir, live, origin, app }) {
       '',
       '> Open-source browser file transfer for two online devices. Pair by QR code or private link without an account or app installation.',
       '',
-      'Files travel over WebRTC or an encrypted web relay. The web relay has a shared 1 GiB connection allowance including overhead and daily and monthly quotas. Direct transfers depend on device resources. Both tabs must stay open. There is no offline download link.',
+      'Files travel over WebRTC or an encrypted web relay. The web relay has a shared 1 GiB connection allowance including overhead and daily and monthly quotas. Direct transfers depend on device resources. Both tabs must be open for data to move. After closing a tab, reconnect and send and accept the same file within 24 hours to reuse verified progress if the receiving browser retained it. There is no offline download link.',
       '',
       '## Resources',
       '',

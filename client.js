@@ -1,6 +1,6 @@
 import { pairLimit } from './cloud/budget.js'
-import { Batch, frame, windowBytes } from './protocol.js'
-import { destination } from './storage.js'
+import { Batch, frame, checkpoint, Flow, validOffset } from './protocol.js'
+import { destination, cleanExpired } from './storage.js'
 import { setupNotes, copy } from './notes.js'
 import QRCode from 'qrcode'
 import { sha256 } from '@noble/hashes/sha2.js'
@@ -88,22 +88,26 @@ let link,
   incoming,
   selected = [],
   copied
+cleanExpired().catch(() => {})
+let rtt,
+  trialRate = 0,
+  triedRelay = false
 const hosted = typeof TOSSFOX_EDGE !== 'undefined' && TOSSFOX_EDGE
 // Reserve headroom for encrypted headers, acknowledgements and control frames.
 // The server remains authoritative, including traffic from the other device.
 function fitsRelay(bytes, count, credit) {
   return bytes * 1.04 + count * 8192 <= credit
 }
-$('changeRoute').onclick = () => {
-  $('devices').close()
+function canRelay() {
   const remaining =
     (outgoing ? outgoing.file.size - outgoing.ack : 0) +
     (incoming ? incoming.file.size - incoming.total : 0) +
     queue.reduce((n, x) => n + x.file.size, 0)
-  if (
-    session.remaining() === Infinity &&
-    !fitsRelay(remaining, queue.length + 2, pairLimit)
-  )
+  return fitsRelay(remaining, queue.length + 2, pairLimit)
+}
+$('changeRoute').onclick = () => {
+  $('devices').close()
+  if (session.remaining() === Infinity && !canRelay())
     return notice(
       'Too much data left for one relay connection. Stay direct or switch later.',
     )
@@ -223,36 +227,35 @@ function panel(file, description) {
   const bar = document.createElement('progress')
   bar.hidden = true
   bar.max = file.size || 1
-  const alternate = button(
-    'Try encrypted relay',
-    () => {
-      alternate.hidden = true
-      $('changeRoute').click()
-    },
-    'bare',
-  )
-  alternate.hidden = true
-  el.append(info, bar, actions, alternate)
+  el.append(info, bar, actions)
   $('transfers').prepend(el)
   $('transfers').scrollTop = 0
-  let started = performance.now(),
-    since = started,
+  let since = performance.now(),
     baseline = 0,
     speed = 0,
     lastPaint = 0,
+    resumedUntil = 0,
     paused = false
   return {
     actions,
+    status(message) {
+      status.textContent = message
+    },
+    resume(n, verb) {
+      since = performance.now()
+      baseline = n
+      speed = lastPaint = 0
+      resumedUntil = n ? since + 2000 : 0
+      this.progress(n, verb)
+    },
     changing() {
-      alternate.hidden = true
       speed = 0
-      started = since = performance.now()
+      since = performance.now()
       baseline = bar.value
     },
     pause(value, n) {
-      alternate.hidden = true
       paused = value
-      started = since = performance.now()
+      since = performance.now()
       baseline = n
       speed = 0
       if (value)
@@ -266,7 +269,7 @@ function panel(file, description) {
       bar.hidden = false
       bar.value = n
       if (n === 0) {
-        started = since = now
+        since = now
         baseline = 0
       }
       if (now - since >= 500) {
@@ -276,20 +279,10 @@ function panel(file, description) {
         since = now
       }
       const seconds = Math.ceil((file.size - n) / speed)
-      alternate.hidden = !(
-        hosted &&
-        online &&
-        session.remaining() === Infinity &&
-        now - started > 4500 &&
-        speed > 0 &&
-        speed < 200 * 1024 &&
-        seconds > 8 &&
-        fitsRelay(file.size - n, 1, pairLimit)
-      )
       const eta =
         seconds > 60 ? Math.ceil(seconds / 60) + ' min' : seconds + 's'
       status.textContent =
-        verb +
+        (now < resumedUntil ? 'Resumed' : verb) +
         ' · ' +
         Math.floor((n / (file.size || 1)) * 100) +
         '%' +
@@ -298,7 +291,6 @@ function panel(file, description) {
           : '')
     },
     finish(message, url) {
-      alternate.hidden = true
       bar.hidden = true
       status.textContent = message + ' · ' + size(file.size)
       actions.replaceChildren()
@@ -369,21 +361,51 @@ $('send').onclick = () => {
   next()
 }
 function next() {
+  trialRate = 0
   outgoing = null
   keepAwake()
   if (queue.length) {
     const { file, id } = queue.shift()
     outgoing = { file, id, ui: panel(file, 'Waiting for approval…'), ack: 0 }
-    session.send({ kind: 'offer', id, name: file.name, size: file.size })
+    sendOffer(outgoing)
   }
   render()
 }
-async function transmit(job) {
+async function sendOffer(job) {
+  const { file, id } = job
+  let key
+  if (file.size > checkpoint) {
+    // A lookup hint only. The receiver never sends saved bytes or a digest.
+    // Verify the entire prefix before skipping even a single frame.
+    try {
+      const hash = sha256
+        .create()
+        .update(
+          new TextEncoder().encode(JSON.stringify([file.name, file.size])),
+        )
+      for await (const bytes of chunks(file)) {
+        key = bytesToHex(hash.update(bytes).digest())
+        break
+      }
+    } catch {
+      if (outgoing === job)
+        session.close('Unable to read the file. Pair again to retry.')
+      return
+    }
+  }
+  if (outgoing !== job) return
+  job.key = key
+  session.send({ kind: 'offer', id, name: file.name, size: file.size, key })
+}
+
+async function transmit(job, resume) {
   const { file, id, ui } = job
   const hash = sha256.create()
-  ui.progress(0, 'Sending')
+  if (resume) ui.status('Checking saved progress…')
+  else ui.resume(0, 'Sending')
   const toggle = button('Pause', () => {
     job.paused = !job.paused
+    job.flow = new Flow(job.ack, performance.now())
     toggle.textContent = job.paused ? 'Resume' : 'Pause'
     ui.pause(job.paused, job.ack)
     session.send({ kind: 'pause', id, paused: job.paused })
@@ -392,14 +414,13 @@ async function transmit(job) {
       job.wake?.()
     }
   })
-  ui.actions.append(
+  ui.actions.replaceChildren(
     toggle,
     button('Cancel', () => cancel(job), 'bare'),
   )
-  job.window = windowBytes(0)
+  toggle.hidden = !!resume
   job.sent = 0
-  job.sample = performance.now()
-  job.base = 0
+  job.flow = new Flow(0, performance.now())
   let offset = 0
   for await (const bytes of chunks(file)) {
     // Yield between blocks so large relayed sends leave time for input and paint.
@@ -408,8 +429,32 @@ async function transmit(job) {
     if (outgoing !== job) return
     if (!bytes.length) throw Error('Read failed')
     hash.update(bytes)
+    if (offset < resume) {
+      offset += bytes.length
+      if (offset > resume) throw Error('Unaligned checkpoint')
+      if (offset === resume) {
+        job.checking = true
+        session.send({
+          kind: 'prefix',
+          id,
+          digest: bytesToHex(hash.clone().digest()),
+        })
+        while (job.checking && outgoing === job)
+          await new Promise((resolve) => (job.wake = resolve))
+        if (outgoing !== job) return
+        if (!job.matched) return transmit(job, 0)
+        job.sent = job.ack = offset
+        job.flow = new Flow(offset, performance.now())
+        toggle.hidden = false
+        ui.resume(offset, 'Sending')
+      }
+      continue
+    }
     for (let start = 0; start < bytes.length; start += frame) {
-      while ((job.paused || offset - job.ack >= job.window) && outgoing === job)
+      while (
+        (job.paused || offset - job.ack >= job.flow.window) &&
+        outgoing === job
+      )
         await new Promise((resolve) => (job.wake = resolve))
       if (outgoing !== job) return
       const packet = bytes.subarray(start, start + frame)
@@ -446,6 +491,7 @@ function stopReceiving(job, failed = false) {
 function offer(file) {
   if (incoming) throw Error('Busy')
   batch.begin(file)
+  notice()
   file.name =
     file.name
       .replace(/[\\/\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, '_')
@@ -458,7 +504,6 @@ function offer(file) {
     parts: [],
     hash: sha256.create(),
   })
-  const reply = (kind) => session.send({ kind, id: file.id })
   function decline(reason) {
     ui.finish(reason)
     incoming = null
@@ -471,22 +516,50 @@ function offer(file) {
   const acceptOne = async () => {
     ui.actions.replaceChildren()
     try {
-      job.sink = await destination(file, batch.approved)
-      if (incoming !== job) return job.sink.abort().catch(() => {})
+      const key =
+        typeof file.key === 'string' &&
+        /^[0-9a-f]{64}$/.test(file.key) &&
+        file.size > checkpoint
+          ? file.key
+          : undefined
+      job.sink = await destination(file, batch.approved, key)
+      if (incoming !== job) return job.sink.abort(true).catch(() => {})
+      ui.actions.append(button('Cancel', () => stopReceiving(job)))
+      job.accepted = true
+      keepAwake()
+      if (job.sink.offset) {
+        ui.status('Checking saved progress…')
+        try {
+          if (!validOffset(job.sink.offset, file.size))
+            throw Error('Bad checkpoint')
+          await job.sink.restore(job.hash)
+          job.checking = true
+        } catch {
+          if (incoming !== job || job.stopping) return
+          await job.sink.restart()
+          job.hash = sha256.create()
+        }
+      }
     } catch (error) {
-      if (incoming === job)
+      if (incoming === job && !job.stopping) {
+        await job.sink?.abort().catch(() => {})
+        if (incoming !== job) return
         decline(
           error.name === 'AbortError'
             ? 'Save canceled'
             : 'Storage unavailable or full',
         )
+      }
       return
     }
-    ui.actions.append(button('Cancel', () => stopReceiving(job)))
-    job.accepted = true
-    keepAwake()
-    ui.progress(0, 'Receiving')
-    reply('accept')
+    if (incoming !== job || job.stopping) return
+    job.ready = !job.checking
+    if (job.ready) ui.progress(0, 'Receiving')
+    session.send({
+      kind: 'accept',
+      id: file.id,
+      offset: job.checking ? job.sink.offset : 0,
+    })
   }
   // Browser save pickers require a fresh click for each file. Use the
   // temporary storage path for a pre-approved batch instead.
@@ -530,14 +603,17 @@ async function handle(msg) {
   if (msg instanceof Uint8Array) {
     if (job?.stopping) return
     if (
-      !job?.accepted ||
+      !job?.ready ||
       !msg.length ||
       msg.length !== Math.min(frame, job.file.size - job.total)
     )
       throw Error()
     job.hash.update(msg)
     job.parts.push(msg)
-    if (job.parts.length === 256 || job.total + msg.length === job.file.size) {
+    if (
+      job.parts.length === checkpoint / frame ||
+      job.total + msg.length === job.file.size
+    ) {
       try {
         await job.sink.write(new Blob(job.parts))
       } catch {
@@ -557,6 +633,23 @@ async function handle(msg) {
     }
     return
   }
+  if (msg.kind === 'prefix') {
+    if (job?.stopping) return
+    if (!job?.checking || msg.id !== job.file.id)
+      throw Error('Unexpected proof')
+    job.checking = false
+    const matched = bytesToHex(job.hash.clone().digest()) === msg.digest
+    if (matched) job.total = job.sink.offset
+    else {
+      job.hash = sha256.create()
+      await job.sink.restart()
+      if (incoming !== job || job.stopping) return
+    }
+    job.ready = true
+    job.ui.resume(job.total, 'Receiving')
+    session.send({ kind: 'checked', id: msg.id, matched })
+    return
+  }
   if (msg.kind === 'manifest') {
     if (incoming) throw Error('Busy')
     return batch.append(msg)
@@ -565,7 +658,7 @@ async function handle(msg) {
   if (msg.kind === 'note') return receiveNote(msg.value)
   if (
     msg.kind === 'pause' &&
-    job?.accepted &&
+    job?.ready &&
     !job.stopping &&
     msg.id === job.file.id
   ) {
@@ -587,13 +680,14 @@ async function handle(msg) {
   if (msg.kind === 'end') {
     if (job?.stopping) return
     if (
-      !job?.accepted ||
+      !job?.ready ||
       msg.id !== job.file.id ||
       job.total !== job.file.size ||
       bytesToHex(job.hash.digest()) !== msg.digest
     )
       throw Error()
     job.ui.actions.replaceChildren()
+    job.ui.status('Preparing file…')
     let url
     try {
       url = await job.sink.finish()
@@ -614,12 +708,19 @@ async function handle(msg) {
   const tx = outgoing
   if (msg.kind === 'stop') return cancel(tx, msg.failed)
   if (msg.kind === 'accept' && !tx.started) {
+    const offset = msg.offset ?? 0
+    if (offset !== 0 && (!tx.key || !validOffset(offset, tx.file.size)))
+      throw Error('Invalid checkpoint')
     tx.started = true
     keepAwake()
-    transmit(tx).catch(() => {
+    transmit(tx, offset).catch(() => {
       if (tx === outgoing)
         session.close('Unable to read the file. Pair again to retry.')
     })
+  } else if (msg.kind === 'checked' && tx.checking) {
+    tx.matched = msg.matched === true
+    tx.checking = false
+    tx.wake?.()
   } else if (msg.kind === 'ack') {
     if (
       !tx.started ||
@@ -628,14 +729,23 @@ async function handle(msg) {
       msg.total > tx.sent
     )
       throw Error('Invalid acknowledgement')
-    const now = performance.now(),
-      dt = now - tx.sample
-    if (dt > 400) {
-      tx.window = windowBytes(((msg.total - tx.base) * 1000) / dt)
-      tx.base = msg.total
-      tx.sample = now
-    }
     tx.ack = msg.total
+    if (online && !tx.paused) {
+      tx.flow.update(tx.ack, performance.now(), rtt)
+      const direct = session.remaining() === Infinity
+      if (
+        hosted &&
+        !incoming &&
+        !tx.finished &&
+        session.automatic() &&
+        (direct ? !triedRelay && canRelay() : trialRate > 0) &&
+        tx.flow.shouldSwitch(tx.file.size - tx.ack, trialRate)
+      ) {
+        triedRelay = true
+        trialRate = direct ? tx.flow.rate : 0
+        session.changeRoute(true)
+      }
+    }
     tx.ui.progress(msg.total, 'Sending')
     tx.wake?.()
   } else if (msg.kind === 'done' || msg.kind === 'decline') {
@@ -662,7 +772,7 @@ function waiting(message, retry = false) {
 }
 function interrupt() {
   epoch++
-  incoming?.sink?.abort().catch(() => {})
+  incoming?.sink?.abort(true).catch(() => {})
   incoming?.ui.finish('Interrupted')
   outgoing?.ui.finish('Interrupted')
   outgoing?.wake?.()
@@ -679,7 +789,8 @@ function open(token) {
   const current = (session = connect({
     invite: token,
     saved: identity.saved,
-    pathChanged(path, rtt, protocol) {
+    pathChanged(path, latency, protocol) {
+      rtt = latency
       text(
         'latency',
         [
@@ -708,7 +819,11 @@ function open(token) {
     },
     reset() {
       if (incoming || outgoing)
-        notice('The other tab restarted. Send interrupted files again.')
+        notice(
+          outgoing
+            ? 'Reconnected. Send the same file again to resume.'
+            : 'Reconnected. Accept the same file again to resume.',
+        )
       interrupt()
     },
     ready(url) {
@@ -726,6 +841,10 @@ function open(token) {
       waiting('Connecting…')
     },
     connected(name, type, record) {
+      rtt = undefined
+      if (type === 'direct') trialRate = 0
+      if (outgoing?.started)
+        outgoing.flow = new Flow(outgoing.ack, performance.now())
       if (location.hash) history.replaceState(null, '', '/')
       $('peer').classList.remove('offline')
       identity.connected(name, record)
@@ -744,7 +863,7 @@ function open(token) {
       text(
         'routeHelp',
         type === 'direct'
-          ? 'Slow transfer? Switch routes and resume. The relay allows up to 1 GiB per connection including overhead.'
+          ? 'TossFox can try the relay automatically on slow transfers. Relay limit: 1 GiB per connection including overhead.'
           : 'Up to 1 GiB per connection, including overhead. Shared daily and monthly limits apply.',
       )
       text(
