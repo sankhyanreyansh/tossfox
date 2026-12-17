@@ -19,12 +19,14 @@ function metadata(origin, path, title, description, live) {
   const schema = {
     '@context': 'https://schema.org',
     url,
+    inLanguage: 'en',
     name: title,
     description,
     ...(path === '/'
       ? {
           '@type': 'WebApplication',
           name: 'TossFox',
+          sameAs: repo,
           applicationCategory: 'UtilitiesApplication',
           operatingSystem: 'Any',
           browserRequirements: 'JavaScript and WebSockets',
@@ -35,6 +37,31 @@ function metadata(origin, path, title, description, live) {
           '@type': path === '/guides/' ? 'CollectionPage' : 'WebPage',
           isPartOf: { '@type': 'WebSite', name: 'TossFox', url: origin + '/' },
         }),
+  }
+  if (path === '/guides/') {
+    schema.mainEntity = {
+      '@type': 'ItemList',
+      itemListElement: guides.map((g, i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name: g.title,
+        url: origin + pathFor(g),
+      })),
+    }
+  } else if (path.startsWith('/guides/')) {
+    schema.breadcrumb = {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        ['TossFox', '/'],
+        ['Transfer guides', '/guides/'],
+        [title.split(' | ')[0], path],
+      ].map(([name, href], i) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        name,
+        item: origin + href,
+      })),
+    }
   }
   return `<title>${escape(title)}</title>
  <meta name="description" content="${escape(description)}">
@@ -63,10 +90,14 @@ function layout(head, content) {
  <body class="reading"><header>${logo}${start}</header><main>${content}</main>${footer}</body></html>`
 }
 function article(g) {
+  const overview = g.choices
+    ? `<dl class="choices">${g.choices.map(([name, reason]) => `<div><dt>${name}</dt><dd>${reason}</dd></div>`).join('')}</dl>
+       <p class="byline">Published by TossFox · Reviewed <time datetime="2026-12-17">December 17, 2026</time>. Based on product documentation and how each tool handles sharing.</p>`
+    : `<ol class="steps">${g.steps.map(([title, body]) => `<li><h2>${title}</h2><p>${body}</p></li>`).join('')}</ol>
+       ${start}`
   return `<article><a class="back" href="/guides/">← Transfer guides</a>
  <h1>${g.title}</h1><p class="intro">${g.intro}</p>
- <ol class="steps">${g.steps.map(([title, body]) => `<li><h2>${title}</h2><p>${body}</p></li>`).join('')}</ol>
- ${start}
+ ${overview}
  <section>${g.notes.map(([title, body]) => `<h2>${title}</h2><p>${body}</p>`).join('')}</section>
  <section><h2>Related guides</h2>${links(g.related.map((i) => guides[i]))}</section></article>`
 }
@@ -107,9 +138,12 @@ export async function renderSite({ dir, live, origin, app }) {
     ...policies,
     [
       '/guides/',
-      'File transfer guides | TossFox',
-      'Step-by-step guides to moving files across Android, Mac, iPhone and Windows. Learn how to pair devices, save large videos and troubleshoot slow transfers.',
-      `<article><div class="mast"><h1>Transfer guides</h1><img src="/flight.svg" alt=""></div>${links(guides)}</article>`,
+      'File transfer guides and comparisons | TossFox',
+      'Compare PairDrop, LocalSend, Google Drive and TossFox. Find steps for Android, Mac, iPhone and Windows, QR pairing and large file transfers.',
+      `<article><div class="mast"><h1>Transfer guides</h1><img src="/flight.svg" alt=""></div>
+      <p class="intro">Moving a file now? Pick your devices below. If the other person will download later, start with the Google Drive comparison.</p>
+      ${links(guides.filter((g) => !g.choices))}
+      <section><h2>Compare file sharing tools</h2>${links(guides.filter((g) => g.choices))}</section></article>`,
     ],
     ...guides.map((g) => [
       pathFor(g),

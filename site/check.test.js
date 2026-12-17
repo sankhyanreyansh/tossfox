@@ -34,6 +34,19 @@ for (const live of [true, false]) {
           html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1],
         )
         assert.equal(schema.url, url.href)
+        if (url.pathname === '/guides/') {
+          const items = schema.mainEntity.itemListElement
+          assert.equal(items.length, guides.length)
+          for (const { url: guideUrl } of items) {
+            assert.ok(
+              html.includes('href="' + new URL(guideUrl).pathname + '"'),
+            )
+            assert.ok(urls.some((u) => u.href === guideUrl))
+          }
+        } else if (url.pathname.startsWith('/guides/')) {
+          assert.equal(schema.breadcrumb.itemListElement.at(-1).item, url.href)
+          assert.ok(!html.includes('href="' + url.pathname + '"'))
+        }
         assert.equal(html.includes('/app.js'), url.pathname === '/')
         assert.equal(html.match(/<h1>/g)?.length, 1)
         titles.add(html.match(/<title>(.*?)<\/title>/)[1])

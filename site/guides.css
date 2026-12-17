@@ -152,3 +152,33 @@
     font-size: 34px;
   }
 }
+.reading .choices {
+  margin: 32px 0 18px;
+}
+.choices div {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.55;
+}
+.choices dt {
+  font-weight: 700;
+}
+.choices dd {
+  margin: 0;
+  color: #554d47;
+}
+.reading .byline {
+  font-size: 14px;
+}
+.reading code {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 550px) {
+  .choices div {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}

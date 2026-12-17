@@ -1,4 +1,5 @@
 // Editorial copy is rendered at build time. Guide pages never open pairing sockets.
+import { comparisons } from './comparisons.js'
 export const guides = [
   {
     slug: 'android-to-mac',
@@ -22,6 +23,10 @@ export const guides = [
     ],
     notes: [
       [
+        'Where did my photo go?',
+        'On the Mac, open the browser’s downloads list and use the magnifying glass or Show in Finder. A saved image is a file on disk. To add it to your library, drag it from Finder into Photos. Check that it opens before deleting the original on Android.',
+      ],
+      [
         'Want a single download?',
         'If your Android browser offers <b>Choose folder</b>, select a directory to send it as a ZIP. Otherwise, create a ZIP in a file manager first. On the Mac, double-click the downloaded archive to unpack it.',
       ],
@@ -30,7 +35,7 @@ export const guides = [
         'Keep the same pairing. Drag a file from Finder onto the Mac window, then accept and save it on Android.',
       ],
     ],
-    related: [2, 3],
+    related: [2, 3, 6],
   },
   {
     slug: 'iphone-to-windows',
@@ -62,7 +67,7 @@ export const guides = [
         'Check the file extension and try a player that supports the recording format. TossFox does not convert HEVC video or HEIC photos.',
       ],
     ],
-    related: [4, 3],
+    related: [4, 3, 7],
   },
   {
     slug: 'airdrop-alternative',
@@ -86,6 +91,10 @@ export const guides = [
     ],
     notes: [
       [
+        'When should I use a different tool?',
+        'If the recipient is already visible in your device’s sharing menu, that may be the quickest option. If neither device has internet access, use a local tool such as LocalSend on a shared network. If your recipient will be online tomorrow, share a stored file instead.',
+      ],
+      [
         'Will I appear in the AirDrop menu?',
         'No. Both people use the TossFox page. It works across networks as long as both browsers stay connected. There is no nearby device list.',
       ],
@@ -94,7 +103,7 @@ export const guides = [
         'Choose <b>Remember device</b> and confirm on the other screen. Reopen the same site in both browsers to reconnect. On a borrowed computer, keep the pairing temporary.',
       ],
     ],
-    related: [0, 1],
+    related: [0, 1, 6],
   },
   {
     slug: 'qr-code-file-transfer',
@@ -118,6 +127,10 @@ export const guides = [
     ],
     notes: [
       [
+        'Which code should I share?',
+        'The square QR code and Copy link both let a browser join. Keep them private. The six digits under Devices appear after you connect. Read them to each other on a call. If they differ, disconnect without sending and start again.',
+      ],
+      [
         'Why does the link say it’s expired?',
         'Invitations are single-use. A second tab or a browser inside a messaging app may already have joined. Disconnect and copy a fresh link directly into the browser you intend to use.',
       ],
@@ -126,7 +139,7 @@ export const guides = [
         'A printed invitation will expire. For repeated transfers between your own browsers, use <b>Remember device</b> after pairing. Never post a live invitation in a public chat.',
       ],
     ],
-    related: [2, 5],
+    related: [2, 5, 7],
   },
   {
     slug: 'send-large-files',
@@ -150,6 +163,10 @@ export const guides = [
     ],
     notes: [
       [
+        'How long will the transfer take?',
+        'Divide the remaining megabytes by the rate in MB/s. A 600 MB video at a steady 2 MB/s takes about five minutes. At 200 KB/s it takes about 50 minutes. Wait for the rate to settle before estimating. A speed test in Mbps uses bits, so divide by eight to estimate MB/s.',
+      ],
+      [
         'Speed dropped mid-transfer',
         'If you see <b>Try encrypted relay</b>, you’re using WebRTC. Switching can help on some networks. If you see <b>Retry direct connection</b>, the web relay is already in use. Leave both pages open during the switch.',
       ],
@@ -158,7 +175,7 @@ export const guides = [
         'TossFox can resume after a brief interruption while both tabs are alive. Reloading the page, closing it or letting the browser discard it loses the transfer. For a long break, use Pause and keep the tabs open.',
       ],
     ],
-    related: [5, 3],
+    related: [5, 3, 7],
   },
   {
     slug: 'open-source-file-sharing',
@@ -182,6 +199,10 @@ export const guides = [
     ],
     notes: [
       [
+        'How can I check a saved file independently?',
+        'Compare SHA-256 hashes of the original and download. On macOS run <code>shasum -a 256 "Sunset.jpg"</code> in the file’s directory. On Windows use <code>Get-FileHash "Sunset.jpg"</code> in PowerShell. The hexadecimal values should match, ignoring letter case. Use a file selected from disk to avoid a photo picker exporting a different version.',
+      ],
+      [
         'What does the server see?',
         'The server matches room identifiers and handles connection metadata. On the fallback route it forwards encrypted frames. TossFox has no server-side file store. A direct connection can reveal network addresses to the peer.',
       ],
@@ -190,6 +211,7 @@ export const guides = [
         'Remembered pairings keep a local secret. Large downloads may use temporary browser storage. After a crash, old pieces are cleaned up during a later staged transfer. Read the <a href="https://github.com/sankhyanreyansh/tossfox/blob/main/SECURITY-REVIEW.md">security review</a> before deploying.',
       ],
     ],
-    related: [4, 2],
+    related: [4, 2, 6],
   },
+  ...comparisons,
 ]
